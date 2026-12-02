@@ -19,10 +19,15 @@ DEST = Path(__file__).resolve().parents[1] / "public" / "project-pollinate"
 WIDTH, DEPTH, HEIGHT = 180.0, 150.0, 160.0
 WALL, BACK = 4.0, 3.0
 PITCH = 20.0
-ROOF_HALF, FRONT_OVERHANG, REAR_OVERHANG = 100.0, 40.0, 10.0
+VERSION = "1.1"
+ROOF_HALF, FRONT_OVERHANG = 100.0, 50.0
 ROOF_THICKNESS, CLEARANCE = 4.0, 0.4
+RAIL_THICKNESS, RAIL_BOTTOM = 2.4, HEIGHT - 12
+FRONT_PANEL_DEPTH, FRONT_PANEL_BOTTOM = 4.0, HEIGHT - 4
+REAR_SEAM = 0.5
 PEAK = HEIGHT + WIDTH / 2 * math.tan(math.radians(PITCH)) + ROOF_THICKNESS + 0.5
-ROOF_DEPTH = DEPTH + FRONT_OVERHANG + REAR_OVERHANG
+ROOF_DEPTH = DEPTH + FRONT_OVERHANG
+INNER_RAIL_END = DEPTH - BACK - CLEARANCE
 BOLT_Y = (50.0, 110.0)
 BOLT_Z = 154.0
 
@@ -40,17 +45,28 @@ def roof_height(x: float) -> float:
     return PEAK - abs(x) * math.tan(math.radians(PITCH))
 
 
-def roof_profile() -> m.CrossSection:
-    profile = polygon([(-ROOF_HALF, roof_height(ROOF_HALF)), (0, PEAK),
-                       (ROOF_HALF, roof_height(ROOF_HALF)),
-                       (ROOF_HALF, roof_height(ROOF_HALF) - ROOF_THICKNESS),
-                       (0, PEAK - ROOF_THICKNESS),
-                       (-ROOF_HALF, roof_height(ROOF_HALF) - ROOF_THICKNESS)])
-    # Each 4 mm side wall fits a 4.8 mm channel, with 0.4 mm per side.
-    for left, right in [(83.2, 85.6), (90.4, 92.8), (-85.6, -83.2), (-92.8, -90.4)]:
-        profile += polygon([(left, 148), (right, 148),
-                            (right, roof_height(right) - 1), (left, roof_height(left) - 1)])
-    return profile
+def roof_sheet() -> m.CrossSection:
+    edge = roof_height(ROOF_HALF)
+    return polygon([(-ROOF_HALF, edge), (0, PEAK), (ROOF_HALF, edge),
+                    (ROOF_HALF, edge - ROOF_THICKNESS), (0, PEAK - ROOF_THICKNESS),
+                    (-ROOF_HALF, edge - ROOF_THICKNESS)])
+
+
+def roof_rails(left: float, right: float) -> m.CrossSection:
+    rail = polygon([(left, RAIL_BOTTOM), (right, RAIL_BOTTOM),
+                    (right, roof_height(right) - 1), (left, roof_height(left) - 1)])
+    return rail + rail.mirror((1, 0))
+
+
+def gable(bottom: float, below_roof_top: float) -> m.CrossSection:
+    half = WIDTH / 2
+    edge = roof_height(half) - below_roof_top
+    return polygon([(-half, bottom), (half, bottom), (half, edge),
+                    (0, PEAK - below_roof_top), (-half, edge)])
+
+
+def along_depth(profile: m.CrossSection, front: float, rear: float) -> m.Manifold:
+    return profile.extrude(rear - front).rotate((90, 0, 0)).translate((0, rear, 0))
 
 
 def to_mesh(solid: m.Manifold) -> trimesh.Trimesh:
@@ -62,6 +78,7 @@ def to_mesh(solid: m.Manifold) -> trimesh.Trimesh:
 def make_parts() -> tuple[m.Manifold, m.Manifold]:
     body = box((WIDTH, DEPTH, HEIGHT), (-WIDTH / 2, 0, 0))
     body -= box((WIDTH - 2 * WALL, DEPTH - BACK + 2, HEIGHT + 2), (-WIDTH / 2 + WALL, -2, WALL))
+    body += along_depth(gable(HEIGHT - 1, ROOF_THICKNESS + REAR_SEAM), DEPTH - BACK, DEPTH)
     for y in BOLT_Y:
         hole = m.Manifold.cylinder(220, 1.7, circular_segments=40).rotate((0, 90, 0)).translate((-110, y, BOLT_Z))
         body -= hole
@@ -70,10 +87,15 @@ def make_parts() -> tuple[m.Manifold, m.Manifold]:
         body -= hole
     for x in (-65.0, 65.0):
         body -= m.Manifold.cylinder(8, 1.5, circular_segments=32).translate((x, 10, -2))
-    roof = roof_profile().extrude(ROOF_DEPTH).rotate((90, 0, 0)).translate((0, DEPTH + REAR_OVERHANG, 0))
-    # Relieve the inner roof rails where they pass the closed back wall.
-    roof -= box((WIDTH - 2 * WALL, BACK + 2 * CLEARANCE, 12 + 2 * CLEARANCE),
-                (-WIDTH / 2 + WALL, DEPTH - BACK - CLEARANCE, 148 - CLEARANCE))
+    outer_edge = WIDTH / 2 + CLEARANCE
+    inner_edge = WIDTH / 2 - WALL - CLEARANCE
+    # End the inner rails before the rear gable, with no ledges added later in the print.
+    roof = along_depth(roof_sheet() + roof_rails(outer_edge, outer_edge + RAIL_THICKNESS),
+                       -FRONT_OVERHANG, DEPTH)
+    roof += along_depth(roof_rails(inner_edge - RAIL_THICKNESS, inner_edge),
+                        -FRONT_OVERHANG, INNER_RAIL_END)
+    roof += along_depth(gable(FRONT_PANEL_BOTTOM, ROOF_THICKNESS / 2),
+                        -FRONT_OVERHANG, -FRONT_OVERHANG + FRONT_PANEL_DEPTH)
     for y in BOLT_Y:
         roof -= m.Manifold.cylinder(220, 1.7, circular_segments=40).rotate((0, 90, 0)).translate((-110, y, BOLT_Z))
     return body, roof
@@ -99,6 +121,12 @@ def export_and_check(solid: m.Manifold, name: str, rotate_x: float) -> dict:
         assert contact_area > WIDTH * HEIGHT * 0.9, "Housing back must face the build plate"
     print_solid = m.Manifold(m.Mesh(np.asarray(delivered.vertices, dtype=np.float32),
                                    np.asarray(delivered.faces, dtype=np.uint32)))
+    if name == "roof.stl":
+        assert np.all(delivered.extents[:2] + 10 <= [220, 220]), "Roof and brim exceed the bed"
+        trim_layer = FRONT_OVERHANG + INNER_RAIL_END
+        before = print_solid.slice(trim_layer - 0.1)
+        after = print_solid.slice(trim_layer + 0.1)
+        assert (after - before).area() < 0.01, "Inner rails leave a ledge at the rear gable"
     layer_heights = np.arange(0.1, delivered.extents[2], 0.2)
     assert all(print_solid.slice(float(z)).area() > 0 for z in layer_heights), f"{name}: empty print layers"
     return {"file": name, "watertight": True, "connected_solids": 1,
@@ -110,93 +138,192 @@ def export_and_check(solid: m.Manifold, name: str, rotate_x: float) -> dict:
 
 
 def write_scad() -> None:
-    source = '''// Project Pollinate v1.0 - printable housing, millimetres.
+    source = '''// Project Pollinate VERSION - printable housing, millimetres.
 // CC BY 4.0, SJ Shogun. Natural nesting tubes are added separately.
 // Choose "body_print" or "roof_print" to export an oriented STL.
 part = "assembly"; // [assembly,body_print,roof_print]
 width = 180; depth = 150; height = 160;
 wall = 4; back = 3; pitch = 20;
-roof_half = 100; roof_t = 4; front_overhang = 40; rear_overhang = 10;
-clearance = 0.4; rail_t = 2.4;
+roof_half = 100; roof_t = 4; front_overhang = 50;
+clearance = 0.4; rail_t = 2.4; rear_seam = 0.5; front_gable_t = 4;
 peak = height + width/2*tan(pitch) + roof_t + 0.5;
 bolt_y = [50,110]; bolt_z = height-6;
 $fn = 40;
 function rh(x) = peak-abs(x)*tan(pitch);
+module gable(bottom, setback) {
+    polygon([[-width/2,bottom],[width/2,bottom],
+        [width/2,rh(width/2)-setback],[0,peak-setback],[-width/2,rh(width/2)-setback]]);
+}
+module along_depth(front,rear) {
+    translate([0,rear,0]) rotate([90,0,0]) linear_extrude(rear-front) children();
+}
 module bolt_holes() {
-  for (y=bolt_y) translate([-width/2-20,y,bolt_z]) rotate([0,90,0]) cylinder(h=width+40,d=3.4);
+    for (y=bolt_y) translate([-width/2-20,y,bolt_z]) rotate([0,90,0]) cylinder(h=width+40,d=3.4);
 }
 module body() {
-  difference() {
-    translate([-width/2,0,0]) cube([width,depth,height]);
-    translate([-width/2+wall,-2,wall]) cube([width-2*wall,depth-back+2,height+2]);
-    bolt_holes();
-    for(z=[30,125]) translate([0,depth+2,z]) rotate([90,0,0]) cylinder(h=10,d=4.5);
-    for(x=[-65,65]) translate([x,10,-2]) cylinder(h=8,d=3);
-  }
+    difference() {
+        union() {
+            translate([-width/2,0,0]) cube([width,depth,height]);
+            along_depth(depth-back,depth) gable(height-1,roof_t+rear_seam);
+        }
+        translate([-width/2+wall,-2,wall]) cube([width-2*wall,depth-back+2,height+2]);
+        bolt_holes();
+        for(z=[30,125]) translate([0,depth+2,z]) rotate([90,0,0]) cylinder(h=10,d=4.5);
+        for(x=[-65,65]) translate([x,10,-2]) cylinder(h=8,d=3,$fn=32);
+    }
 }
 module rail(a,b) { polygon([[a,height-12],[b,height-12],[b,rh(b)-1],[a,rh(a)-1]]); }
-module roof_section() {
-  union() {
+module rails(a,b) { for(s=[-1,1]) scale([s,1]) rail(a,b); }
+module roof_sheet() {
     polygon([[-roof_half,rh(roof_half)],[0,peak],[roof_half,rh(roof_half)],
-      [roof_half,rh(roof_half)-roof_t],[0,peak-roof_t],[-roof_half,rh(roof_half)-roof_t]]);
-    // Slots follow the housing wall positions when width or wall is edited.
-    for(s=[-1,1]) scale([s,1]) {
-      rail(width/2-wall-clearance-rail_t,width/2-wall-clearance);
-      rail(width/2+clearance,width/2+clearance+rail_t);
-    }
-  }
+        [roof_half,rh(roof_half)-roof_t],[0,peak-roof_t],[-roof_half,rh(roof_half)-roof_t]]);
 }
 module roof() {
-  difference() {
-    translate([0,depth+rear_overhang,0]) rotate([90,0,0])
-      linear_extrude(depth+front_overhang+rear_overhang) roof_section();
-    translate([-width/2+wall,depth-back-clearance,height-12-clearance])
-      cube([width-2*wall,back+2*clearance,12+2*clearance]);
-    bolt_holes();
-  }
+    difference() {
+        union() {
+            along_depth(-front_overhang,depth) {
+                roof_sheet();
+                rails(width/2+clearance,width/2+clearance+rail_t);
+            }
+            // Stop short of the rear gable so the rails do not restart above it.
+            along_depth(-front_overhang,depth-back-clearance)
+                rails(width/2-wall-clearance-rail_t,width/2-wall-clearance);
+            along_depth(-front_overhang,-front_overhang+front_gable_t) gable(height-4,roof_t/2);
+        }
+        bolt_holes();
+    }
 }
 if(part=="body_print") translate([width/2,0,depth]) rotate([-90,0,0]) body();
 else if(part=="roof_print") translate([roof_half,peak,front_overhang]) rotate([90,0,0]) roof();
 else { color("ivory") body(); color("goldenrod") roof(); }
 '''
-    (DEST / "bee-hotel.scad").write_text(source, encoding="utf-8")
+    (DEST / "bee-hotel.scad").write_text(source.replace("VERSION", f"v{VERSION}"), encoding="utf-8")
 
 
-def write_blueprints() -> None:
-    # Views are projected from the same parameters used to make the solids.
-    scale = 1.55
-    def front(points):
-        return " ".join(f"{270+x*scale:.2f},{405-z*scale:.2f}" for x,z in points)
-    profile = [(-100,roof_height(100)),(0,PEAK),(100,roof_height(100)),
-               (100,roof_height(100)-4),(0,PEAK-4),(-100,roof_height(100)-4)]
-    body_path = f"M{270-90*scale} 405V{405-160*scale}H{270+90*scale}V405Z"
-    roof_outlines = ''.join(f'<polygon points="{front([tuple(point) for point in contour])}"/>' for contour in roof_profile().to_polygons())
-    side_x = lambda y: 760+y*scale
-    side_top = 405-PEAK*scale
-    drawing = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" role="img" aria-labelledby="title"><title id="title">Project Pollinate v1.0 assembly and print dimensions, in millimetres</title>
+def drawing_path(section: m.CrossSection, x: float, y: float, scale: float) -> str:
+    outlines = []
+    for contour in section.to_polygons():
+        points = " ".join(f"{x + u * scale:.2f},{y - v * scale:.2f}" for u, v in contour)
+        outlines.append(f"M{points}Z")
+    return " ".join(outlines)
+
+
+def write_blueprints(body: m.Manifold, roof: m.Manifold) -> None:
+    # Use the silhouettes of the actual solids. Positive depth runs front to rear.
+    front_axes = ((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0))
+    side_axes = ((0, 1, 0, 0), (0, 0, 1, 0), (1, 0, 0, 0))
+    front_body = body.transform(front_axes)
+    scale = 1.56
+    front_x, side_x, floor = 280, 810, 425
+    front_outline = drawing_path(front_body.project(), front_x, floor, scale)
+    front_rim = drawing_path(front_body.slice(-1), front_x, floor, scale)
+    front_roof = drawing_path(roof.transform(front_axes).project(), front_x, floor, scale)
+    side_outline = drawing_path(body.transform(side_axes).project(), side_x, floor, scale)
+    side_roof = drawing_path(roof.transform(side_axes).project(), side_x, floor, scale)
+    front_left = front_x - WIDTH / 2 * scale
+    front_right = front_x + WIDTH / 2 * scale
+    side_start = side_x - FRONT_OVERHANG * scale
+    side_end = side_x + DEPTH * scale
+    ridge = floor - PEAK * scale
+    eave = floor - roof_height(ROOF_HALF) * scale
+    fascia = eave + ROOF_THICKNESS * scale
+    body_peak = PEAK - ROOF_THICKNESS - REAR_SEAM
+    roof_print_width = PEAK - RAIL_BOTTOM
+    drawing = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" role="img" aria-labelledby="title">
+<title id="title">Project Pollinate v{VERSION} front and right-side assembly drawings, in millimetres</title>
 <rect width="1200" height="820" fill="BG"/>
-<g font-family="Arial,sans-serif" fill="INK"><text x="55" y="48" font-size="19" font-weight="bold">PROJECT POLLINATE / V1.0</text><text x="55" y="73" font-size="11">All dimensions in mm. Housing: 180 W × 150 D × 160 H. Roof: 200 W × 200 D.</text>
-<text x="270" y="483" text-anchor="middle" font-size="11">FRONT</text><text x="870" y="483" text-anchor="middle" font-size="11">SIDE</text></g>
-<g fill="none" stroke="INK" stroke-width="1.4"><path d="{body_path}"/><path d="M{270-86*scale} 399V{405-160*scale}M{270+86*scale} 399V{405-160*scale}M{270-90*scale} 399H{270+90*scale}"/>{roof_outlines}
-<rect x="{side_x(0)}" y="{405-160*scale}" width="{150*scale}" height="{160*scale}"/><path d="M{side_x(147)} {405-160*scale}V405M{side_x(0)} 399H{side_x(150)}"/>
-<rect x="{side_x(-40)}" y="{side_top}" width="{200*scale}" height="{(PEAK-roof_height(100))*scale}"/>
-<path d="M{side_x(-40)} {405-148*scale}H{side_x(160)}M{side_x(-40)} {405-roof_height(100)*scale}V{405-148*scale}M{side_x(160)} {405-roof_height(100)*scale}V{405-148*scale}"/>
-<circle cx="{side_x(50)}" cy="{405-154*scale}" r="2.64"/><circle cx="{side_x(110)}" cy="{405-154*scale}" r="2.64"/>
+<g font-family="Arial,sans-serif" fill="INK">
+<text x="55" y="47" font-size="20" font-weight="bold">PROJECT POLLINATE / V{VERSION}</text>
+<text x="55" y="71" font-size="12">All dimensions in mm. Both views use the same scale.</text>
+<text x="{front_x}" y="500" text-anchor="middle" font-size="14" font-weight="bold">FRONT</text>
+<text x="{(side_start + side_end) / 2}" y="500" text-anchor="middle" font-size="14" font-weight="bold">RIGHT SIDE</text>
 </g>
-<g fill="none" stroke="ACCENT" stroke-width=".8"><path d="M130.5 416V446M409.5 416V446M130.5 435H409.5M127.5 432l6 6M406.5 432l6 6M{side_x(0)} 416V446M{side_x(150)} 416V446M{side_x(0)} 435H{side_x(150)}M{side_x(-40)} 113V86M{side_x(160)} 113V86M{side_x(-40)} 86H{side_x(160)}M440 157V405M430 157H450M430 405H450"/>
-</g><g font-family="Arial,sans-serif" fill="ACCENT" font-size="12"><text x="270" y="459" text-anchor="middle">180</text><text x="876" y="459" text-anchor="middle">150</text><text x="852" y="77" text-anchor="middle">200 overall roof depth</text><text x="453" y="285">160</text></g>
-<rect x="50" y="494" width="500" height="290" fill="BG"/>
-<g font-family="Arial,sans-serif" fill="INK"><text x="55" y="530" font-size="12" font-weight="bold">PRINT ORIENTATIONS</text><text x="55" y="563" font-size="12">Housing: closed back flat on the build plate.</text><text x="55" y="587" font-size="12">Print envelope: 180 × 160 × 150 mm.</text><text x="55" y="621" font-size="12">Roof: front gable edge flat on the build plate.</text><text x="55" y="645" font-size="12">Print envelope: 200 × {PEAK-148:.1f} × 200 mm.</text><text x="55" y="679" font-size="12">Use a 220 × 220 × 250 mm or larger printer.</text><text x="55" y="703" font-size="12">Roof brim: 5 mm. STL orientations are already set.</text>
-<text x="650" y="530" font-size="12" font-weight="bold">ASSEMBLY DETAILS</text><text x="650" y="563" font-size="12">Housing walls 4 mm. Closed back 3 mm.</text><text x="650" y="587" font-size="12">Roof channels 4.8 mm; 0.4 mm clearance per side.</text><text x="650" y="621" font-size="12">4 × M3 × 16 mm bolts, washers and nuts.</text><text x="650" y="645" font-size="12">Bolt centres: depth 50 / 110; height 154.</text><text x="650" y="679" font-size="12">2 × 4.5 mm rear mounting holes; heights 30 / 125.</text><text x="650" y="703" font-size="12">2 × 3 mm floor drain holes; x ±65, depth 10.</text><text x="55" y="764" font-size="10">SJ Shogun / CC BY 4.0. Geometry validated; physical print and field performance not yet tested.</text></g></svg>'''
-    for name, background, ink, accent in [("blueprints.svg", "#ffffff", "#222222", "#72530b"), ("blueprints-dark.svg", "#111113", "#bcbcc2", "#e9c66a")]:
-        (DEST / name).write_text(drawing.replace("BG",background).replace("INK",ink).replace("ACCENT",accent),encoding="utf-8")
+<g fill-rule="evenodd" stroke="INK" stroke-width="1.3" stroke-linejoin="round">
+<path d="{front_outline}" fill="BODY"/>
+<path d="{front_rim}" fill="BG"/>
+<path d="{front_roof}" fill="ROOF"/>
+<path d="{side_outline}" fill="BODY"/>
+<path d="{side_roof}" fill="ROOF"/>
+<path d="M{side_start} {eave}H{side_end} M{side_start} {fascia}H{side_end}" fill="none"/>
+</g>
+<g fill="none" stroke="ACCENT" stroke-width=".9">
+<path d="M{front_left} 433V470 M{front_right} 433V470 M{front_left} 458H{front_right}
+    M{front_left-4} 454l8 8 M{front_right-4} 454l8 8
+    M{side_start} {ridge-5}V91 M{side_end} {ridge-5}V91 M{side_start} 97H{side_end}
+    M{side_start-4} 93l8 8 M{side_end-4} 93l8 8
+    M{side_start} 435V470 M{side_x} 433V470 M{side_end} 433V470 M{side_start} 458H{side_end}
+    M{side_start-4} 454l8 8 M{side_x-4} 454l8 8 M{side_end-4} 454l8 8"/>
+</g>
+<g font-family="Arial,sans-serif" fill="ACCENT" text-anchor="middle" font-size="12">
+<text x="{front_x}" y="451">{WIDTH:g} housing width</text>
+<text x="{(side_start+side_end)/2}" y="89">{ROOF_DEPTH:g} overall roof depth</text>
+<text x="{(side_start+side_x)/2}" y="451">{FRONT_OVERHANG:g}</text>
+<text x="{(side_x+side_end)/2}" y="451">{DEPTH:g} housing depth</text>
+</g>
+<path d="M55 523H1145" fill="none" stroke="INK" stroke-opacity=".35"/>
+<g font-family="Arial,sans-serif" fill="INK" font-size="12">
+<text x="55" y="558" font-weight="bold">PRINT ORIENTATIONS</text>
+<text x="55" y="584">Housing: closed back on the bed.</text>
+<text x="55" y="606">Print envelope: {WIDTH:g} × {body_peak:.1f} × {DEPTH:g}.</text>
+<text x="55" y="634">Roof: front gable on the bed. Use a 5 mm brim.</text>
+<text x="55" y="656">Print envelope: {2*ROOF_HALF:g} × {roof_print_width:.1f} × {ROOF_DEPTH:g}.</text>
+<text x="55" y="684">Use a 220 × 220 × 250 mm or larger printer.</text>
+<text x="55" y="706">The STL files already use these orientations.</text>
+<text x="655" y="558" font-weight="bold">ASSEMBLY DETAILS</text>
+<text x="655" y="584">Housing eave height {HEIGHT:g}. Assembled height {PEAK:.1f}.</text>
+<text x="655" y="606">Roof width {2*ROOF_HALF:g}. Roof pitch {PITCH:g}°. Rear edge flush.</text>
+<text x="655" y="628">Roof channels {WALL+2*CLEARANCE:g}. Clearance per side {CLEARANCE:g}.</text>
+<text x="655" y="650">4 × M3 × 16 mm bolts. Centres: depth 50 / 110, height 154.</text>
+<text x="655" y="672">2 × Ø4.5 rear mounting holes at heights 30 / 125.</text>
+<text x="655" y="694">2 × Ø3 floor drains at x ±65, depth 10.</text>
+<text x="55" y="771" font-size="11">SJ Shogun · CC BY 4.0 · Geometry checked digitally. Physical print and field testing pending.</text>
+</g>
+</svg>'''
+    palettes = [
+        ("blueprints.svg", "#ffffff", "#222222", "#72530b", "#f5f5f1", "#eee9db"),
+        ("blueprints-dark.svg", "#161718", "#eeede7", "#f3cd45", "#202122", "#342c18"),
+    ]
+    for name, background, ink, accent, housing_fill, roof_fill in palettes:
+        svg = (drawing.replace("BG", background).replace("INK", ink).replace("ACCENT", accent)
+               .replace("BODY", housing_fill).replace("ROOF", roof_fill))
+        (DEST / name).write_text(svg, encoding="utf-8")
+
+
+def check_assembly(body: m.Manifold, roof: m.Manifold) -> dict:
+    interference = (body ^ roof).volume()
+    assert interference < 0.001, f"Assembly collision: {interference} mm3"
+    full_lift = PEAK - ROOF_THICKNESS - REAR_SEAM - RAIL_BOTTOM
+    for lift in np.arange(0.25, full_lift + 0.25, 0.25):
+        assert (body ^ roof.translate((0, 0, float(lift)))).volume() < 0.001, f"Roof binds at lift {lift} mm"
+    gap = body.min_gap(roof, 1)
+    assert abs(gap - CLEARANCE) < 0.001, f"Unexpected roof gap: {gap} mm"
+
+    assembly = body + roof
+    for depth in BOLT_Y:
+        for side in (-1, 1):
+            bolt = m.Manifold.cylinder(16, 1.5, circular_segments=48).rotate((0, side * 90, 0))
+            bolt = bolt.translate((side * (WIDTH / 2 - 9), depth, BOLT_Z))
+            assert (assembly ^ bolt).volume() < 0.001, f"Blocked M3 bolt at {depth} mm depth"
+
+    front_section = roof.rotate((-90, 0, 0)).slice(FRONT_OVERHANG - FRONT_PANEL_DEPTH / 2)
+    rear_section = body.rotate((-90, 0, 0)).slice(-DEPTH + BACK / 2)
+    assert (gable(FRONT_PANEL_BOTTOM, ROOF_THICKNESS) - front_section).area() < 0.01, "Open front gable"
+    assert (gable(HEIGHT - 1, ROOF_THICKNESS + REAR_SEAM) - rear_section).area() < 0.01, "Open rear gable"
+    assert assembly.ray_cast((0, DEPTH + 20, 185), (0, DEPTH - 45, 140)), "Direct rear path to reeds"
+    assert not assembly.ray_cast((0, -FRONT_OVERHANG - 10, 140), (0, 20, 140)), "Blocked front entrance"
+
+    return {
+        "assembly_interference_mm3": interference,
+        "roof_channel_clearance_per_side_mm": round(gap, 3),
+        "rear_gable_vertical_seam_mm": REAR_SEAM,
+        "m3_bolt_paths_checked": 4,
+    }
 
 
 def main() -> None:
     DEST.mkdir(parents=True, exist_ok=True)
     body, roof = make_parts()
-    interference = (body ^ roof).volume()
-    assert interference < 0.001, f"Assembly collision: {interference} mm3"
+    assembly = check_assembly(body, roof)
     results = [export_and_check(body, "housing.stl", -90), export_and_check(roof, "roof.stl", 90)]
     scene = trimesh.Scene()
     for solid, name, color in [(body, "housing", [203,204,190,255]), (roof,"roof",[206,168,73,255])]:
@@ -205,9 +332,8 @@ def main() -> None:
         scene.add_geometry(mesh, node_name=name, geom_name=name)
     (DEST / "bee-hotel-assembly.glb").write_bytes(scene.export(file_type="glb"))
     write_scad()
-    write_blueprints()
-    report = {"version": "1.0", "units": "mm", "assembly_interference_mm3": interference,
-              "roof_channel_clearance_per_side_mm": CLEARANCE, "parts": results,
+    write_blueprints(body, roof)
+    report = {"version": VERSION, "units": "mm", **assembly, "parts": results,
               "physical_print_tested": False, "field_tested": False}
     (DEST / "validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     files = ["housing.stl", "roof.stl", "bee-hotel.scad", "blueprints.svg", "README.txt", "validation.json"]

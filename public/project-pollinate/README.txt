@@ -1,8 +1,8 @@
-PROJECT POLLINATE / V1.0
+PROJECT POLLINATE / V1.1
 Printable bee hotel housing by SJ Shogun. Units: millimetres.
 
 FILES
-housing.stl: 180 x 160 mm footprint, 150 mm print height.
+housing.stl: 180 x 192.8 mm footprint, 150 mm print height.
 roof.stl: 200 x 49.3 mm footprint, 200 mm print height.
 bee-hotel.scad: editable CAD with assembly and print-part selectors.
 blueprints.svg: dimensioned drawings and assembly notes; opens in a browser.
@@ -22,7 +22,12 @@ ASA needs a suitable enclosed printer. Avoid dark, heat-absorbing surfaces.
 Check the slicer's layer preview and your printer's clearances before printing.
 
 ASSEMBLE
-Fit the roof's 4.8 mm channels over the housing's 4 mm side walls.
+Use the v1.1 housing and roof together.
+The front gable is part of the roof. The rear gable is part of the housing.
+The roof has a 50 mm front overhang and finishes flush at the rear.
+Lower the roof straight onto the housing. Fit its 4.8 mm channels over the
+4 mm side walls. The 0.5 mm vertical seam over the rear gable allows the
+two parts to separate.
 The model allows 0.4 mm clearance on either side of each wall.
 Align the holes and secure with four M3 x 16 mm bolts, washers and nuts.
 Use the two 4.5 mm rear holes to screw the housing to a sound support;
@@ -43,7 +48,8 @@ https://extension.usu.edu/planthealth/research/making-and-managing-wild-bee-hote
 VALIDATION STATUS
 The delivered STL meshes are checked for watertightness, consistent winding,
 positive volume, a single connected solid, build-plate placement and build-volume
-fit. The assembled housing and roof are checked for collisions.
+fit. The digital checks also cover the roof lowering path, all four bolt paths,
+the gable coverage, and the end of the inner roof rails in print orientation.
 This prototype has NOT yet been physically printed, fit-tested or field-tested.
 Mesh validation cannot establish printer-specific fit or bee occupancy.
 

@@ -9,7 +9,7 @@ const folder = "/project-pollinate/";
 const downloads = 617;
 const files = [
   { name: "Housing", detail: "Print with the back on the bed", format: "STL", file: "housing.stl" },
-  { name: "Removable roof", detail: "Print with the front edge on the bed", format: "STL", file: "roof.stl" },
+  { name: "Removable roof", detail: "Print with the front gable on the bed", format: "STL", file: "roof.stl" },
   { name: "Editable design", detail: "Assembly and individual parts", format: "SCAD", file: "bee-hotel.scad" },
   { name: "Blueprints", detail: "Dimensions and assembly details", format: "SVG", file: "blueprints.svg" },
 ];
@@ -87,7 +87,7 @@ export default function ProjectPollinate() {
           <div className="pp-files-heading">
             <div>
               <h2 id="pp-files-title">Download the files</h2>
-              <p>Version 1.0 includes STL parts, editable CAD, blueprints, and build notes.</p>
+              <p>Version 1.1 includes STL parts, editable CAD, blueprints, and build notes.</p>
             </div>
             <a href={folder + "project-pollinate-v1.zip"} download className="pp-download-button">Download ZIP <ArrowDownToLine size={16} /></a>
           </div>
@@ -103,9 +103,9 @@ export default function ProjectPollinate() {
           <details className="pp-print-notes">
             <summary>Before you print <ChevronDown size={15} /></summary>
             <div>
-              <p><strong>Printer.</strong> Use a 220 × 220 × 250 mm build volume or larger. For the roof, use a 5 mm brim and add supports under the two rear rail ledges in your slicer.</p>
-              <p><strong>Assembly.</strong> Use four M3 × 16 mm bolts with washers and nuts. Add removable natural reeds.</p>
-              <p><strong>Fit.</strong> The meshes are closed and the assembly was checked for collisions. Physical printing, fit, and field performance are still untested.</p>
+              <p><strong>Printer.</strong> Use a 220 × 220 × 250 mm build volume or larger. Print the roof on its front gable with a 5 mm brim. Check the bolt holes in the slicer layer preview.</p>
+              <p><strong>Assembly.</strong> Use the v1.1 roof and housing as a pair. Lower the roof onto the housing and secure it with four M3 × 16 mm bolts, washers, and nuts.</p>
+              <p><strong>Fit.</strong> The mesh checks cover assembly clearance, roof travel, and bolt alignment. Physical printing, fit, and field performance are pending.</p>
               <a href={folder + "README.txt"} download>Read the full build notes <ArrowDownToLine size={13} /></a>
               <a href={folder + "validation.json"} download>Mesh validation report <ArrowDownToLine size={13} /></a>
             </div>
@@ -120,11 +120,11 @@ export default function ProjectPollinate() {
             <a href={folder + "blueprints.svg"} download className="pp-inline-link">Download blueprints <ArrowDownToLine size={15} /></a>
           </div>
           <a href={folder + "blueprints.svg"} target="_blank" rel="noopener noreferrer" className="pp-engineering pp-blueprint-link">
-            <img src={folder + "blueprints-dark.svg"} alt="Project Pollinate v1.0 blueprints with front and side projections, fastener locations, and print orientations" width="1200" height="820" loading="lazy" />
+            <img src={folder + "blueprints-dark.svg"} alt="Project Pollinate v1.1 front and right-side blueprints showing the gables, 50 mm front overhang, flush rear edge, bolt locations, and print orientations" width="1200" height="820" loading="lazy" />
             <div className="pp-engineering-note"><span>Dimensions in mm</span><span>Open full drawing <ArrowUpRight size={12} /></span></div>
           </a>
           <div className="pp-features">
-            <article><h3>Removable roof</h3><p>Guide channels align the roof. Four M3 bolts secure it for use and come out for maintenance.</p></article>
+            <article><h3>Closed gables</h3><p>A front baffle and a raised rear wall fill the gaps under the roof. The reed entrance stays open, and the roof lifts off for maintenance.</p></article>
             <article><h3>Mounting and drainage</h3><p>Two holes in the back secure the housing. Two holes in the floor let water drain.</p></article>
             <article><h3>Natural reeds</h3><p>Use reeds with closed backs and smooth entrances. Choose sizes suited to the solitary bees in your area.</p></article>
           </div>
@@ -134,7 +134,7 @@ export default function ProjectPollinate() {
           <div className="pp-width">
             <h2 id="pp-habitat-title">Placement and care</h2>
             <div className="pp-care-grid">
-              <article><Sun /><h3>Mount it under cover</h3><p>Pick a spot that gets morning sun. The open gables can let in wind-driven rain, so mount the hotel in a sheltered location.</p></article>
+              <article><Sun /><h3>Mount it under cover</h3><p>Mount the hotel securely under cover where it gets morning sun.</p></article>
               <article><Flower2 /><h3>Plant native flowers</h3><p>Choose nearby flowers that provide pollen and nectar at different times of year.</p></article>
               <article><RefreshCw /><h3>Replace nesting materials</h3><p>Inspect the hotel regularly and follow local guidance for seasonal care.</p></article>
             </div>

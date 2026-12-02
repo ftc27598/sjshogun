@@ -1,36 +1,38 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "units": "mm",
   "assembly_interference_mm3": 0.0,
   "roof_channel_clearance_per_side_mm": 0.4,
+  "rear_gable_vertical_seam_mm": 0.5,
+  "m3_bolt_paths_checked": 4,
   "parts": [
     {
       "file": "housing.stl",
       "watertight": true,
       "connected_solids": 1,
-      "build_plate_contact_mm2": 28768.32,
+      "build_plate_contact_mm2": 31716.48,
       "nonempty_layers_at_0_2_mm": 750,
       "bounds_mm": [
         180.0,
-        160.0,
+        192.757,
         150.0
       ],
-      "volume_cm3": 375.4,
-      "sha256": "4d44d4b50130a44f87212c72da4d2924afc2a9740859553a9ccec47646b74945"
+      "volume_cm3": 384.24,
+      "sha256": "8dc0db7a4498373e52d7e3537875ba4d3852155690039d45a3c94b7daaa28d05"
     },
     {
       "file": "roof.stl",
       "watertight": true,
       "connected_solids": 1,
-      "build_plate_contact_mm2": 926.99,
+      "build_plate_contact_mm2": 4653.76,
       "nonempty_layers_at_0_2_mm": 1000,
       "bounds_mm": [
         200.0,
         49.257,
         200.0
       ],
-      "volume_cm3": 185.0,
-      "sha256": "0a612ea16af7567c239699f357f3eb27bcf4c49d50eb64aa0ce23cc7e9a1e209"
+      "volume_cm3": 199.89,
+      "sha256": "f886abac7bd351c6c6ce5b469e422001e276b6724ce92b939a723294a179cc6d"
     }
   ],
   "physical_print_tested": false,

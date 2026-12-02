@@ -122,7 +122,6 @@ export async function createPollinateScene(host: HTMLElement, section: HTMLEleme
   asset.scene.scale.setScalar(0.01);
   asset.scene.position.set(0, -0.8, 0.75);
   model.add(asset.scene, makeReeds());
-  const roof = asset.scene.getObjectByName("roof");
   const { shadow, map: shadowMap } = makeContactShadow();
   scene.add(shadow, model);
 
@@ -146,7 +145,6 @@ export async function createPollinateScene(host: HTMLElement, section: HTMLEleme
   let scrollProgress = 0;
   let azimuth = EXPLORE_ANGLE;
   let elevation = 0.29;
-  let roofHeight = 0;
   const pointer = new THREE.Vector2();
 
   function draw() {
@@ -156,23 +154,19 @@ export async function createPollinateScene(host: HTMLElement, section: HTMLEleme
     const explore = !frontView && !reducedMotion.matches;
     const targetAzimuth = frontView ? 0 : EXPLORE_ANGLE + (explore ? scrollProgress * 0.78 + pointer.x * 0.16 : 0);
     const targetElevation = frontView ? 0 : 0.29 + (explore ? pointer.y * 0.09 : 0);
-    const targetRoofHeight = explore ? scrollProgress * 35 : 0;
     const easing = reducedMotion.matches ? 1 : 0.13;
     azimuth = THREE.MathUtils.lerp(azimuth, targetAzimuth, easing);
     elevation = THREE.MathUtils.lerp(elevation, targetElevation, easing);
-    roofHeight = THREE.MathUtils.lerp(roofHeight, targetRoofHeight, easing);
 
     model.rotation.y = azimuth;
     shadow.rotation.z = azimuth;
-    if (roof) roof.position.z = roofHeight;
-    const centerY = 0.19 + roofHeight * 0.003;
+    const centerY = 0.19;
     camera.position.set(0, centerY + Math.sin(elevation) * 6, Math.cos(elevation) * 6);
     camera.lookAt(0, centerY, 0);
     renderer.render(scene, camera);
 
     if (Math.abs(azimuth - targetAzimuth) > 0.001 ||
-        Math.abs(elevation - targetElevation) > 0.001 ||
-        Math.abs(roofHeight - targetRoofHeight) > 0.05) requestDraw();
+        Math.abs(elevation - targetElevation) > 0.001) requestDraw();
   }
 
   function requestDraw() {
