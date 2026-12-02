@@ -3,26 +3,6 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const EXPLORE_ANGLE = -0.62;
 
-function printedMaterial(color: string) {
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.74, flatShading: true });
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 cadPosition;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\ncadPosition = position;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 cadPosition;")
-      .replace("#include <color_fragment>", `
-        #include <color_fragment>
-        // Fade the illustrative print layers as they approach a pixel in height.
-        float layer = cadPosition.z / 0.9;
-        float grain = fract(sin(dot(floor(cadPosition * 0.9), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-        float visibleLayer = 1.0 - smoothstep(0.18, 0.5, fwidth(layer));
-        diffuseColor.rgb *= 0.97 + grain * 0.06 + sin(layer * 6.283185) * visibleLayer * 0.046;
-      `);
-  };
-  return material;
-}
-
 function makeReeds() {
   // The rounded rim is part of the hollow profile. Vertex shading darkens the bore with depth.
   const profile = [
@@ -127,8 +107,8 @@ export async function createPollinateScene(host: HTMLElement, section: HTMLEleme
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
   const model = new THREE.Group();
-  const housingMaterial = printedMaterial("#cbae87");
-  const roofMaterial = printedMaterial("#859252");
+  const housingMaterial = new THREE.MeshStandardMaterial({ color: "#b4b1a7", roughness: 0.8, flatShading: true });
+  const roofMaterial = new THREE.MeshStandardMaterial({ color: "#dca31c", roughness: 0.72, flatShading: true });
   const originalMaterials = new Set<THREE.Material>();
   asset.scene.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;
@@ -146,15 +126,15 @@ export async function createPollinateScene(host: HTMLElement, section: HTMLEleme
   const { shadow, map: shadowMap } = makeContactShadow();
   scene.add(shadow, model);
 
-  scene.add(new THREE.HemisphereLight("#fff9e8", "#746b54", 1.65));
-  const key = new THREE.DirectionalLight("#ffebcc", 2.45);
+  scene.add(new THREE.HemisphereLight("#f2f5fa", "#66615a", 1.65));
+  const key = new THREE.DirectionalLight("#fff5e6", 2.35);
   key.position.set(-3, 5, 4);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 2, far: 11 });
   key.shadow.normalBias = 0.012;
   key.shadow.bias = -0.00025;
-  const rim = new THREE.DirectionalLight("#e8f1cf", 1.35);
+  const rim = new THREE.DirectionalLight("#f6f7ff", 1.35);
   rim.position.set(3, 3, -2);
   scene.add(key, rim);
 
