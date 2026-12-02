@@ -36,5 +36,41 @@
     }
   ],
   "physical_print_tested": false,
-  "field_tested": false
+  "field_tested": false,
+  "slicer_check": {
+    "slicer": "PrusaSlicer 2.9.7",
+    "build_volume_mm": [
+      220,
+      220,
+      250
+    ],
+    "nozzle_diameter_mm": 0.4,
+    "layer_height_mm": 0.2,
+    "supports": false,
+    "skirt_loops": 0,
+    "parts": [
+      {
+        "file": "housing.stl",
+        "layer_count": 750,
+        "brim_width_mm": 0,
+        "extrusion_xy_bounds_mm": [
+          20.0,
+          13.525,
+          200.0,
+          206.27
+        ]
+      },
+      {
+        "file": "roof.stl",
+        "layer_count": 1000,
+        "brim_width_mm": 5,
+        "extrusion_xy_bounds_mm": [
+          4.979,
+          80.588,
+          215.021,
+          139.747
+        ]
+      }
+    ]
+  }
 }

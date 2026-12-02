@@ -34,7 +34,7 @@
 <text x="55" y="558" font-weight="bold">PRINT ORIENTATIONS</text>
 <text x="55" y="584">Housing: closed back on the bed.</text>
 <text x="55" y="606">Print envelope: 180 × 192.8 × 150.</text>
-<text x="55" y="634">Roof: front gable on the bed. Use a 5 mm brim.</text>
+<text x="55" y="634">Roof: front gable on the bed. Use a 5 mm brim and zero skirts.</text>
 <text x="55" y="656">Print envelope: 200 × 49.3 × 200.</text>
 <text x="55" y="684">Use a 220 × 220 × 250 mm or larger printer.</text>
 <text x="55" y="706">The STL files already use these orientations.</text>

@@ -103,9 +103,9 @@ export default function ProjectPollinate() {
           <details className="pp-print-notes">
             <summary>Before you print <ChevronDown size={15} /></summary>
             <div>
-              <p><strong>Printer.</strong> Use a 220 × 220 × 250 mm build volume or larger. Print the roof on its front gable with a 5 mm brim. Check the bolt holes in the slicer layer preview.</p>
+              <p><strong>Printer.</strong> Use a 220 × 220 × 250 mm build volume or larger. Print the roof on its front gable. Use a 5 mm brim and set skirt loops to zero so it fits on a 220 mm bed.</p>
               <p><strong>Assembly.</strong> Use the v1.1 roof and housing as a pair. Lower the roof onto the housing and secure it with four M3 × 16 mm bolts, washers, and nuts.</p>
-              <p><strong>Fit.</strong> The mesh checks cover assembly clearance, roof travel, and bolt alignment. Physical printing, fit, and field performance are pending.</p>
+              <p><strong>Fit.</strong> Both parts sliced at 0.2 mm without supports. Assembly clearance and bolt alignment passed in CAD. Physical printing and fit testing are pending.</p>
               <a href={folder + "README.txt"} download>Read the full build notes <ArrowDownToLine size={13} /></a>
               <a href={folder + "validation.json"} download>Mesh validation report <ArrowDownToLine size={13} /></a>
             </div>

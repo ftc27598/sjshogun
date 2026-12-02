@@ -13,13 +13,15 @@ Use a printer with a 220 x 220 x 250 mm or larger build volume.
 Both STL files are already oriented with their intended build surface at Z=0.
 The housing prints closed-back-down, with the entrance pointing upward.
 The roof prints on its front gable edge, with the roof depth pointing upward.
-Use a 5 mm brim on the roof for adhesion. Do not lay the roof on a sloped face.
+Use a 5 mm brim on the roof and set skirt loops to 0. A skirt can extend past
+a 220 mm bed. Place the roof on its front gable as supplied.
 Start with a 0.4 mm nozzle, 0.2 mm layers, 4 perimeters, 5 top/bottom layers,
 and 20% infill. The small 3.4 mm bolt holes require short bridges.
 Use a light-coloured outdoor-rated filament; follow its maker's temperature
 and UV guidance. PETG is a practical starting point in a sheltered location;
 ASA needs a suitable enclosed printer. Avoid dark, heat-absorbing surfaces.
-Check the slicer's layer preview and your printer's clearances before printing.
+Check the layer preview. If your printer reserves part of the bed for a
+purge line or other exclusion zone, make sure the brim clears that area.
 
 ASSEMBLE
 Use the v1.1 housing and roof together.
@@ -50,6 +52,8 @@ The delivered STL meshes are checked for watertightness, consistent winding,
 positive volume, a single connected solid, build-plate placement and build-volume
 fit. The digital checks also cover the roof lowering path, all four bolt paths,
 the gable coverage, and the end of the inner roof rails in print orientation.
+Both released parts also sliced in PrusaSlicer at 0.2 mm on a 220 mm bed
+with supports and skirts off. The roof brim fit inside the usable area.
 This prototype has NOT yet been physically printed, fit-tested or field-tested.
 Mesh validation cannot establish printer-specific fit or bee occupancy.
 
